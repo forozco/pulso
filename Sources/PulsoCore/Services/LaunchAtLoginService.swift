@@ -1,3 +1,4 @@
+import Foundation
 import ServiceManagement
 
 /// Abrir al iniciar sesión mediante `SMAppService` (macOS 13+).

@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 
 /// Mueve el cursor 1 px y lo devuelve a su sitio. Imperceptible para el usuario,

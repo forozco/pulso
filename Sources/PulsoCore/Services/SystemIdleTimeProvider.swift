@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 
 /// Lee el tiempo de inactividad global de la sesión (HID).
