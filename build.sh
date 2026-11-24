@@ -19,13 +19,6 @@ echo "✓ $OUT listo"
 
 if [[ "${1:-}" == "--install" ]]; then
   pkill -x "$APP" 2>/dev/null || true
-  # Limpieza de la versión anterior (se llamaba Brote)
-  if [[ -d /Applications/Brote.app ]]; then
-    pkill -x Brote 2>/dev/null || true
-    tccutil reset Accessibility com.fernando.brote >/dev/null 2>&1 || true
-    rm -rf /Applications/Brote.app
-    echo "✓ Brote anterior eliminado"
-  fi
   # Cada compilación cambia la firma: borramos el permiso viejo de Accesibilidad
   # para que macOS lo vuelva a pedir para la versión nueva.
   tccutil reset Accessibility com.fernando.pulso >/dev/null 2>&1 || true
