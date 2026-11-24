@@ -1,27 +1,115 @@
-# Pulso
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Icono de Pulso">
+</p>
 
-App minimalista para la barra de menú de macOS que te mantiene "en verde" (Teams, Slack, etc.).
+<h1 align="center">Pulso</h1>
 
-## Cómo funciona
-- Si llevas **60 s** sin tocar teclado/ratón, mueve el cursor **1 px** y lo regresa (no se nota). Teams pone "Ausente" a los 5 min, así que nunca llega.
-- Mientras está activa evita que la pantalla se apague (`PreventUserIdleDisplaySleep`).
-- Duraciones: ∞, 1 h, 2 h, 4 h o hasta el fin de tu jornada (18:00 por defecto; clic derecho en ese botón para cambiar la hora).
-- Estadísticas del día: toques dados y tiempo en verde (se reinician cada día).
-- Abrir al iniciar sesión (SMAppService). Atajos dentro del panel: `Espacio` pausa/reanuda, `⌘Q` sale.
+<p align="center">
+  App minimalista para la barra de menú de macOS que mantiene tu estado <b>en verde</b><br>
+  (Teams, Slack y similares) mientras no estás tocando la computadora.
+</p>
 
-## Compilar e instalar
-Requiere macOS 14+ y las Command Line Tools (`xcode-select --install`) o Xcode.
+---
+
+## Qué hace
+
+| | |
+|---|---|
+| **Mantenerte activo** | Si llevas 60 s sin tocar teclado ni ratón, mueve el cursor **1 px** y lo devuelve. No se nota, pero reinicia el contador de inactividad del sistema. Teams marca "Ausente" a los 5 min, así que nunca llega. |
+| **Pantalla encendida** | Mientras está activo, evita que la pantalla se apague o bloquee por inactividad. |
+| **Duración** | ∞, 1 h, 2 h, 4 h o hasta el fin de tu jornada (18:00 por defecto; **clic derecho** en ese botón para elegir otra hora). Al terminar se pausa solo. |
+| **Estadísticas del día** | Toques dados y tiempo en verde. Se reinician cada día. |
+| **Abrir al iniciar sesión** | Interruptor en el panel (usa `SMAppService`). |
+| **Icono en la barra** | Latido **verde** cuando está activo; monocromo cuando está en pausa. |
+
+Atajos dentro del panel: <kbd>Espacio</kbd> pausa/reanuda · <kbd>⌘</kbd><kbd>Q</kbd> sale.
+
+## Requisitos
+
+- macOS 14 Sonoma o posterior.
+- Swift 5.9+: **Command Line Tools** (`xcode-select --install`) o Xcode.
+
+## Instalación
 
 ```bash
-./build.sh --install   # compila, copia a /Applications y abre
+git clone git@github.com:forozco/pulso.git
+cd pulso
+bash build.sh --install   # compila, copia a /Applications y abre la app
 ```
 
-La primera vez macOS pedirá permiso de **Accesibilidad** (Ajustes › Privacidad y seguridad › Accesibilidad › activar Pulso). Es necesario para mover el cursor.
+`bash build.sh` (sin `--install`) solo genera `build/Pulso.app`.
 
-> Como la app se firma localmente (ad-hoc), si la vuelves a compilar puede que macOS pida el permiso otra vez: quita Pulso de la lista de Accesibilidad y vuelve a añadirlo.
+### Permiso de Accesibilidad
 
-## Estructura
-- `Sources/Pulso/Keeper.swift` — motor (detección de inactividad, toque de cursor, temporizador, estadísticas).
-- `Sources/Pulso/PanelView.swift` — interfaz del panel.
-- `Sources/Pulso/PulsoApp.swift` — entrada `MenuBarExtra`.
-- `Resources/` — Info.plist e icono.
+La primera vez, macOS pide permiso de **Accesibilidad** (Ajustes del Sistema › Privacidad y seguridad › Accesibilidad › activar Pulso). Sin él la app no puede mover el cursor y el panel muestra un aviso con un botón para abrir Ajustes.
+
+La app se firma localmente (firma ad-hoc), así que cada compilación es, para macOS, una app nueva. Por eso `build.sh --install` borra el permiso anterior (`tccutil reset`) y la app lo vuelve a pedir. Si aun así aparece duplicada en la lista, quítala con el botón "–" y vuelve a activarla.
+
+## Arquitectura
+
+El código está dividido en dos módulos de Swift Package Manager con dependencias en un solo sentido:
+
+```
+Pulso (app, SwiftUI) ──depende de──▶ PulsoCore (lógica + adaptadores del sistema)
+```
+
+```
+Sources/
+├── PulsoCore/                      Sin SwiftUI. Se puede probar de forma aislada.
+│   ├── Domain/
+│   │   ├── KeepDuration.swift          Duraciones y cálculo de la hora de fin
+│   │   ├── DailyStats.swift            Estadísticas del día y su reinicio diario
+│   │   ├── PresenceConfiguration.swift Umbrales (60 s de inactividad, etc.)
+│   │   └── SystemPorts.swift           Protocolos hacia el sistema operativo
+│   ├── Services/                   Implementaciones reales de esos protocolos
+│   │   ├── SystemIdleTimeProvider.swift    Tiempo sin actividad (CGEventSource)
+│   │   ├── CursorNudger.swift              Movimiento de 1 px (CGEvent)
+│   │   ├── DisplaySleepAssertion.swift     Pantalla encendida (IOPMAssertion)
+│   │   ├── SystemAccessibilityPermission.swift
+│   │   ├── LaunchAtLoginService.swift      SMAppService
+│   │   └── UserDefaultsPresenceStore.swift Persistencia
+│   ├── Controller/
+│   │   ├── PresenceController.swift    Estado observable + bucle principal (@MainActor)
+│   │   └── PresenceDependencies.swift  Inyección de dependencias (.live / dobles de prueba)
+│   └── Formatting/DurationText.swift   "17 min", "2 h 5 min", "18:00"
+└── Pulso/                          Solo presentación.
+    ├── App/            Entrada (@main), AppDelegate, raíz de composición, icono de la barra
+    ├── Panel/          Una vista por sección del panel
+    └── DesignSystem/   Tema, estilos de botón y componentes reutilizables
+Tests/PulsoCoreTests/   Pruebas unitarias del dominio y del controlador con dobles
+```
+
+Principios:
+
+- **Puertos y adaptadores.** `PresenceController` solo conoce protocolos (`IdleTimeProviding`, `ActivitySimulating`, …). Las APIs de macOS viven en `Services/` y se eligen en un único sitio, `AppEnvironment` (raíz de composición).
+- **Lógica sin interfaz.** El dominio y el controlador no importan SwiftUI; las vistas solo leen estado y llaman acciones.
+- **Reloj inyectable.** El controlador recibe `clock`, y su bucle (`tick`) se puede ejecutar a mano en las pruebas sin temporizadores ni esperas.
+- **Concurrencia.** El controlador es `@MainActor`: todo el estado de la interfaz se modifica en el hilo principal.
+- **Ciclo de vida explícito.** `launch()` al abrir y `shutdown()` al cerrar (libera la aserción de pantalla y guarda estadísticas).
+
+### Cómo funciona el bucle
+
+Cada segundo `PresenceController.tick()`:
+
+1. Reinicia las estadísticas si cambió el día.
+2. Si la sesión tiene hora de fin y ya pasó, se pausa.
+3. Si hay permiso, el usuario lleva ≥ 60 s inactivo y pasaron ≥ 50 s desde el último toque, mueve el cursor 1 px.
+4. Suma el tiempo activo (con tope por tick, para no contar el tiempo con la Mac dormida).
+
+## Desarrollo
+
+```bash
+swift build            # compilar
+swift test             # pruebas unitarias (requiere Xcode: las Command Line Tools no traen XCTest)
+open Package.swift     # abrir en Xcode
+```
+
+GitHub Actions compila y ejecuta las pruebas en cada push y pull request (`.github/workflows/ci.yml`).
+
+> **Nota:** la interfaz no usa `@State`. Con las Command Line Tools más recientes falta el plugin de macros de SwiftUI que `@State` necesita, así que se usa un `ObservableObject` pequeño (`HoverState`) para poder compilar sin Xcode.
+
+Para cambiar umbrales (inactividad, separación entre toques, hora de fin por defecto) edita `PresenceConfiguration`.
+
+## Licencia
+
+Proyecto privado de uso personal.
