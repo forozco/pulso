@@ -92,13 +92,19 @@ final class MenuPanel: NSPanel {
         let container = NSView()
         container.wantsLayer = true
         container.layer?.backgroundColor = .clear
+        // Recorta todo a la silueta redondeada: nada rectangular puede asomar por las esquinas
+        // y la sombra de la ventana sigue esa forma.
+        container.layer?.cornerRadius = cornerRadius
+        container.layer?.cornerCurve = .continuous
+        container.layer?.masksToBounds = true
 
         var layers: [NSView] = []
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
-            glass.style = .regular
+            // Vidrio claro: translúcido, deja ver y refractar lo de atrás (como el Centro de control).
+            glass.style = .clear
             glass.contentView = hosting
             layers = [glass]
         }
