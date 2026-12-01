@@ -50,7 +50,7 @@ final class MenuPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     /// Separación entre la barra de menú y el panel, la misma que usan los menús del sistema.
-    private static let gapBelowMenuBar: CGFloat = 4
+    private static let gapBelowMenuBar: CGFloat = 2
 
     /// Muestra el panel colgando bajo `anchor`: el hueco del icono en la barra de menú
     /// (toda su altura), en coordenadas de pantalla. Como los menús nativos, queda alineado
