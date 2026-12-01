@@ -27,7 +27,7 @@ struct PermissionBanner: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .cardBackground(fill: Color.orange.opacity(0.1), stroke: Color.orange.opacity(0.25))
+        .cardBackground(fill: Color.orange.opacity(0.12))
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
 }

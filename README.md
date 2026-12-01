@@ -22,6 +22,8 @@
 | **Abrir al iniciar sesión** | Interruptor en el panel (usa `SMAppService`). |
 | **Icono en la barra** | Latido **verde** cuando está activo; monocromo cuando está en pausa. |
 
+El panel imita los menús nativos de la barra de macOS: ventana con esquinas redondeadas continuas, material translúcido del sistema, módulos sin bordes y filas de menú con resaltado al pasar el ratón.
+
 Atajos dentro del panel: <kbd>Espacio</kbd> pausa/reanuda · <kbd>⌘</kbd><kbd>Q</kbd> sale.
 
 ## Requisitos
@@ -75,7 +77,7 @@ Sources/
 └── Pulso/                          Solo presentación.
     ├── App/            Entrada (@main), AppDelegate, raíz de composición, icono de la barra
     ├── Panel/          Una vista por sección del panel
-    └── DesignSystem/   Tema, estilos de botón y componentes reutilizables
+    └── DesignSystem/   Tema, estilos, filas de menú y apariencia nativa de la ventana (MenuWindowChrome)
 Tests/PulsoCoreTests/   Pruebas unitarias del dominio y del controlador con dobles
 ```
 
