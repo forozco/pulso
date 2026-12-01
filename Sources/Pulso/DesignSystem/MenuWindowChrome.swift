@@ -2,75 +2,127 @@ import AppKit
 import SwiftUI
 
 extension View {
-    /// Da a la ventana del `MenuBarExtra` el aspecto de un menú nativo de la barra:
-    /// esquinas redondeadas continuas, sin el borde rectangular ni la franja clara inferior,
-    /// conservando el material translúcido y la sombra del sistema.
+    /// Da al panel el aspecto de un menú nativo de la barra de macOS:
+    /// - macOS 26 o posterior: vidrio del sistema (`NSGlassEffectView`), igual que los menús de Tahoe.
+    /// - macOS 14–15: material de menú (`NSVisualEffectView.Material.menu`) con esquinas redondeadas.
+    /// Además oculta el fondo y el borde rectangulares que `MenuBarExtra` pone por defecto.
     func nativeMenuWindowChrome(cornerRadius: CGFloat = Theme.panelCornerRadius) -> some View {
-        background(MenuWindowConfigurator(cornerRadius: cornerRadius))
-            .overlay(
-                // Filo de luz sutil, como el de los paneles de vidrio del sistema.
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            )
+        background(NativeMenuBackground(cornerRadius: cornerRadius))
     }
 }
 
-/// Vista invisible que, al entrar en la ventana, la vuelve transparente y recorta
-/// su contenido (incluido el material del sistema) con esquinas redondeadas.
-private struct MenuWindowConfigurator: NSViewRepresentable {
+/// Fondo nativo del panel. También configura la ventana que lo contiene.
+private struct NativeMenuBackground: NSViewRepresentable {
     let cornerRadius: CGFloat
 
-    func makeNSView(context: Context) -> ConfiguringView {
-        ConfiguringView(cornerRadius: cornerRadius)
+    func makeNSView(context: Context) -> NSView {
+        let background = Self.makeMaterialView(cornerRadius: cornerRadius)
+        let container = WindowConfiguringView(cornerRadius: cornerRadius)
+        background.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(background)
+        NSLayoutConstraint.activate([
+            background.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            background.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            background.topAnchor.constraint(equalTo: container.topAnchor),
+            background.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        return container
     }
 
-    func updateNSView(_ nsView: ConfiguringView, context: Context) {
-        nsView.cornerRadius = cornerRadius
-        nsView.applyToWindow()
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private static func makeMaterialView(cornerRadius: CGFloat) -> NSView {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = cornerRadius
+            glass.identifier = WindowConfiguringView.ownBackgroundID
+            return glass
+        }
+        #endif
+        let effect = NSVisualEffectView()
+        effect.material = .menu
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.maskImage = roundedMask(cornerRadius: cornerRadius)
+        effect.identifier = WindowConfiguringView.ownBackgroundID
+        return effect
     }
 
-    final class ConfiguringView: NSView {
-        var cornerRadius: CGFloat
-
-        init(cornerRadius: CGFloat) {
-            self.cornerRadius = cornerRadius
-            super.init(frame: .zero)
+    /// Máscara estirable con esquinas redondeadas (técnica que usan los menús de AppKit).
+    private static func roundedMask(cornerRadius r: CGFloat) -> NSImage {
+        let edge = r * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            return true
         }
+        image.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
+        image.resizingMode = .stretch
+        return image
+    }
+}
 
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
+/// Al entrar en la ventana: la vuelve transparente, oculta el fondo/borde que pone el sistema
+/// y deja que la sombra siga la silueta redondeada de nuestro fondo.
+private final class WindowConfiguringView: NSView {
+    static let ownBackgroundID = NSUserInterfaceItemIdentifier("pulso.panel.background")
+    private let cornerRadius: CGFloat
 
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            applyToWindow()
-        }
+    init(cornerRadius: CGFloat) {
+        self.cornerRadius = cornerRadius
+        super.init(frame: .zero)
+    }
 
-        override func layout() {
-            super.layout()
-            applyToWindow()
-        }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) no se usa") }
 
-        func applyToWindow() {
-            guard let window else { return }
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.hasShadow = true
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        configureWindow()
+    }
 
-            // El contenido y su contenedor (donde macOS dibuja el material y el borde).
-            let layers = [window.contentView, window.contentView?.superview].compactMap { $0 }
-            for view in layers {
-                view.wantsLayer = true
-                guard let layer = view.layer else { continue }
-                if layer.cornerRadius != cornerRadius {
-                    layer.cornerRadius = cornerRadius
-                    layer.cornerCurve = .continuous
-                    layer.masksToBounds = true
-                    layer.borderWidth = 0
-                }
+    override func layout() {
+        super.layout()
+        configureWindow()
+    }
+
+    private func configureWindow() {
+        guard let window else { return }
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+
+        if let frameView = window.contentView?.superview {
+            hideSystemBackgrounds(in: frameView)
+            // Por si el sistema dibuja algo directamente en el marco: recortarlo a la misma forma.
+            frameView.wantsLayer = true
+            if let layer = frameView.layer, layer.cornerRadius != cornerRadius {
+                layer.cornerRadius = cornerRadius
+                layer.cornerCurve = .continuous
+                layer.masksToBounds = true
+                layer.borderWidth = 0
             }
-            // La sombra se recalcula con la nueva silueta redondeada.
-            window.invalidateShadow()
         }
+        window.invalidateShadow()
+    }
+
+    /// Oculta los materiales que `MenuBarExtra` añade (rectangulares, con borde), pero no el nuestro.
+    private func hideSystemBackgrounds(in view: NSView) {
+        for subview in view.subviews {
+            if subview.identifier == Self.ownBackgroundID { continue }
+            if subview is NSVisualEffectView || Self.isGlassView(subview) {
+                subview.isHidden = true
+                continue
+            }
+            hideSystemBackgrounds(in: subview)
+        }
+    }
+
+    private static func isGlassView(_ view: NSView) -> Bool {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) { return view is NSGlassEffectView }
+        #endif
+        return false
     }
 }
