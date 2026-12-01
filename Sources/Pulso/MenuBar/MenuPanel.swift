@@ -49,14 +49,20 @@ final class MenuPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
-    /// Muestra el panel colgando bajo `anchor` (el botón de la barra, en coordenadas de pantalla).
+    /// Separación entre la barra de menú y el panel. Los menús del sistema arrancan justo en el
+    /// borde de la barra (medido: su filo de luz cae 1 pt bajo la barra, igual que el nuestro con 0).
+    private static let gapBelowMenuBar: CGFloat = 0
+
+    /// Muestra el panel colgando bajo `anchor`: el hueco del icono en la barra de menú
+    /// (toda su altura), en coordenadas de pantalla. Como los menús nativos, queda alineado
+    /// al borde izquierdo del icono y justo bajo la barra.
     func show(below anchor: NSRect) {
         let size = contentView?.fittingSize ?? frame.size
         let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
         let bounds = screen?.visibleFrame ?? .zero
-        var x = anchor.midX - size.width / 2
+        var x = anchor.minX
         x = min(max(x, bounds.minX + 8), bounds.maxX - size.width - 8)
-        let top = anchor.minY - 5
+        let top = anchor.minY - Self.gapBelowMenuBar
         anchorTop = top
         setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
 

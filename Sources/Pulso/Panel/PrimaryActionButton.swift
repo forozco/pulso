@@ -18,7 +18,7 @@ struct PrimaryActionButton: View {
             .font(.system(size: 13, weight: .semibold))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
-            .animation(.easeInOut(duration: 0.28), value: controller.isActive)
+            .animation(.modeChange, value: controller.isActive)
         }
         .buttonStyle(PillButtonStyle(prominent: !controller.isActive))
         .keyboardShortcut(.space, modifiers: [])
@@ -29,6 +29,6 @@ struct PrimaryActionButton: View {
             Image(systemName: systemImage)
             Text(title)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+        .transition(.softSwap)
     }
 }

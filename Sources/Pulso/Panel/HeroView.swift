@@ -8,9 +8,6 @@ import SwiftUI
 struct HeroView: View {
     @EnvironmentObject private var controller: PresenceController
 
-    private static let modeChange = Animation.easeInOut(duration: 0.28)
-    private static let swap = AnyTransition.opacity.combined(with: .scale(scale: 0.85))
-
     var body: some View {
         VStack(spacing: 10) {
             emblem
@@ -24,11 +21,11 @@ struct HeroView: View {
                         // Solo para la cuenta regresiva ("quedan 1 h 29 min"), dentro del mismo modo.
                         .contentTransition(.numericText(countsDown: true))
                         .id(controller.isActive)
-                        .transition(.opacity)
+                        .transition(.softSwap)
                 }
             }
         }
-        .animation(Self.modeChange, value: controller.isActive)
+        .animation(.modeChange, value: controller.isActive)
     }
 
     private var emblem: some View {
@@ -57,10 +54,10 @@ struct HeroView: View {
                 if controller.isActive {
                     symbol("waveform.path.ecg")
                         .symbolEffect(.bounce, value: controller.stats.nudges)
-                        .transition(Self.swap)
+                        .transition(.softSwap)
                 } else {
                     symbol("moon.zzz.fill")
-                        .transition(Self.swap)
+                        .transition(.softSwap)
                 }
             }
         }
