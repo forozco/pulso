@@ -26,7 +26,7 @@ struct PanelView: View {
                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
                 .allowsHitTesting(false)
         )
-        .animation(Theme.spring, value: controller.isActive)
+        .animation(.modeChange, value: controller.isActive)
         .animation(Theme.spring, value: controller.hasAccessibility)
     }
 }

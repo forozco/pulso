@@ -23,9 +23,10 @@ struct PillButtonStyle: ButtonStyle {
                 .contentShape(Capsule())
         }
 
-        private var fill: AnyShapeStyle {
-            if prominent { return AnyShapeStyle(Theme.mint) }
-            return AnyShapeStyle(hover.isHovering ? Theme.cardHover : Theme.card)
+        /// Un `Color` (no `AnyShapeStyle`) para que el cambio de modo se interpole suavemente.
+        private var fill: Color {
+            if prominent { return Theme.mint }
+            return hover.isHovering ? Theme.cardHover : Theme.card
         }
     }
 }
