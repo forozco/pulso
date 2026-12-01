@@ -17,7 +17,6 @@ struct PillButtonStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(prominent ? Theme.onAccent : Color.primary)
                 .background(Capsule().fill(fill))
-                .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: prominent ? 0 : 1))
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
                 .onHover { hover.isHovering = $0 }

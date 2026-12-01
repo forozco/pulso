@@ -1,0 +1,109 @@
+import AppKit
+import SwiftUI
+
+/// Ventana propia del panel, en lugar de la que crea `MenuBarExtra`.
+///
+/// La ventana de `MenuBarExtra` trae su propio marco rectangular (borde, franja inferior y una
+/// sombra cuadrada que no se puede quitar desde SwiftUI). Esta es una ventana sin marco y
+/// transparente: solo se ve nuestro fondo redondeado, y la sombra del sistema sigue su silueta.
+final class MenuPanel: NSPanel {
+    /// Se llama cada vez que el panel se oculta (clic fuera, Esc, cambio de app…).
+    var onHide: (() -> Void)?
+
+    /// Borde superior al que queda pegado el panel cuando su contenido cambia de alto.
+    private var anchorTop: CGFloat?
+
+    init<Content: View>(cornerRadius: CGFloat, @ViewBuilder content: () -> Content) {
+        super.init(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        level = .popUpMenu
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        isMovable = false
+        animationBehavior = .utilityWindow
+
+        let hosting = NSHostingView(rootView: content())
+        let background = Self.makeBackground(cornerRadius: cornerRadius)
+        let container = NSView()
+        for view in [background, hosting] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+        }
+        contentView = container
+        setContentSize(hosting.fittingSize)
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    /// Muestra el panel colgando bajo `anchor` (el botón de la barra, en coordenadas de pantalla).
+    func show(below anchor: NSRect) {
+        let size = contentView?.fittingSize ?? frame.size
+        let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
+        let bounds = screen?.visibleFrame ?? .zero
+        var x = anchor.midX - size.width / 2
+        x = min(max(x, bounds.minX + 8), bounds.maxX - size.width - 8)
+        let top = anchor.minY - 5
+        anchorTop = top
+        setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+
+        NSApp.activate()
+        makeKeyAndOrderFront(nil)
+        // La sombra se calcula a partir de lo que se dibujó: recalcularla ya con el fondo redondeado.
+        DispatchQueue.main.async { [weak self] in self?.invalidateShadow() }
+    }
+
+    func hide() {
+        guard isVisible else { return }
+        orderOut(nil)
+        onHide?()
+    }
+
+    /// Mantiene fijo el borde superior cuando el contenido crece o se encoge (p. ej. el aviso de permisos).
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        var rect = frameRect
+        if let anchorTop { rect.origin.y = anchorTop - rect.height }
+        super.setFrame(rect, display: flag)
+        invalidateShadow()
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        hide()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        hide()
+    }
+
+    /// Material de menú del sistema recortado con esquinas continuas, como los menús de la barra.
+    private static func makeBackground(cornerRadius r: CGFloat) -> NSView {
+        let effect = NSVisualEffectView()
+        effect.material = .menu
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        let edge = r * 2 + 1
+        let mask = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            return true
+        }
+        mask.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
+        mask.resizingMode = .stretch
+        effect.maskImage = mask
+        return effect
+    }
+}

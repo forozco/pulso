@@ -6,7 +6,7 @@ struct DurationPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Durante cuánto tiempo")
-                .font(.system(size: 11, weight: .medium))
+                .font(Theme.sectionHeader)
                 .foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 ForEach(KeepDuration.allCases) { DurationChip(duration: $0) }
@@ -33,10 +33,6 @@ private struct DurationChip: View {
                 .fixedSize(horizontal: isEndOfDay, vertical: false)
                 .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
                 .background(RoundedRectangle(cornerRadius: Theme.chipRadius, style: .continuous).fill(fill))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.chipRadius, style: .continuous)
-                        .strokeBorder(isSelected ? Color.clear : Theme.stroke)
-                )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
