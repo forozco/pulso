@@ -7,16 +7,28 @@ struct PrimaryActionButton: View {
 
     var body: some View {
         Button { controller.toggle() } label: {
-            HStack(spacing: 7) {
-                Image(systemName: controller.isActive ? "pause.fill" : "play.fill")
-                    .contentTransition(.symbolEffect(.replace))
-                Text(controller.isActive ? "Pausar" : "Mantenerme en verde")
+            // Cada modo es su propia etiqueta: se cruzan con un fundido en vez de deformarse.
+            ZStack {
+                if controller.isActive {
+                    label("Pausar", systemImage: "pause.fill")
+                } else {
+                    label("Mantenerme en verde", systemImage: "play.fill")
+                }
             }
             .font(.system(size: 13, weight: .semibold))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
+            .animation(.easeInOut(duration: 0.28), value: controller.isActive)
         }
         .buttonStyle(PillButtonStyle(prominent: !controller.isActive))
         .keyboardShortcut(.space, modifiers: [])
+    }
+
+    private func label(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: systemImage)
+            Text(title)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.92)))
     }
 }
