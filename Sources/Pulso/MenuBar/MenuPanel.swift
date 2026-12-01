@@ -31,19 +31,7 @@ final class MenuPanel: NSPanel {
         animationBehavior = .utilityWindow
 
         let hosting = NSHostingView(rootView: content())
-        let background = Self.makeBackground(cornerRadius: cornerRadius)
-        let container = NSView()
-        for view in [background, hosting] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview(view)
-            NSLayoutConstraint.activate([
-                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                view.topAnchor.constraint(equalTo: container.topAnchor),
-                view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            ])
-        }
-        contentView = container
+        contentView = Self.makeContainer(hosting: hosting, cornerRadius: cornerRadius)
         setContentSize(hosting.fittingSize)
     }
 
@@ -95,8 +83,50 @@ final class MenuPanel: NSPanel {
         hide()
     }
 
-    /// Material de menú del sistema recortado con esquinas continuas, como los menús de la barra.
-    private static func makeBackground(cornerRadius r: CGFloat) -> NSView {
+    /// Fondo del panel con el contenido encima.
+    /// - macOS 26+: vidrio Liquid Glass del sistema (`NSGlassEffectView`), como los menús de Tahoe.
+    /// - Antes: material de menú recortado con esquinas continuas.
+    private static func makeContainer(hosting: NSView, cornerRadius: CGFloat) -> NSView {
+        // Contenedor transparente: el vidrio no debe ser el contentView directo de la ventana,
+        // porque entonces AppKit le pone un fondo rectangular (las esquinas negras).
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.backgroundColor = .clear
+        // Recorta todo a la silueta redondeada: nada rectangular puede asomar por las esquinas
+        // y la sombra de la ventana sigue esa forma.
+        container.layer?.cornerRadius = cornerRadius
+        container.layer?.cornerCurve = .continuous
+        container.layer?.masksToBounds = true
+
+        var layers: [NSView] = []
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = cornerRadius
+            // Vidrio normal, como los menús nativos: se percibe el fondo sin que se lea lo de atrás.
+            glass.style = .regular
+            glass.contentView = hosting
+            layers = [glass]
+        }
+        #endif
+        if layers.isEmpty {
+            layers = [makeMenuMaterial(cornerRadius: cornerRadius), hosting]
+        }
+        for view in layers {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+        }
+        return container
+    }
+
+    /// Material de menú del sistema recortado con esquinas continuas (macOS 14–15).
+    private static func makeMenuMaterial(cornerRadius r: CGFloat) -> NSView {
         let effect = NSVisualEffectView()
         effect.material = .menu
         effect.blendingMode = .behindWindow

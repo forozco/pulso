@@ -11,6 +11,7 @@ struct DurationPicker: View {
             HStack(spacing: 6) {
                 ForEach(KeepDuration.allCases) { DurationChip(duration: $0) }
             }
+            .glassGroup(spacing: 6)
         }
     }
 }
@@ -31,9 +32,14 @@ private struct DurationChip: View {
                 .padding(.horizontal, isEndOfDay ? 10 : 0)
                 .frame(maxWidth: isEndOfDay ? nil : .infinity, minHeight: 30)
                 .fixedSize(horizontal: isEndOfDay, vertical: false)
-                .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
-                .background(RoundedRectangle(cornerRadius: Theme.chipRadius, style: .continuous).fill(fill))
+                .foregroundStyle(textColor)
                 .contentShape(Rectangle())
+                .glassControl(
+                    in: RoundedRectangle(cornerRadius: Theme.chipRadius, style: .continuous),
+                    tint: isSelected ? Theme.green : nil,
+                    fallback: fill
+                )
+                .animation(.modeChange, value: isSelected)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
@@ -49,9 +55,15 @@ private struct DurationChip: View {
         }
     }
 
-    private var fill: AnyShapeStyle {
-        if isSelected { return AnyShapeStyle(Theme.mint) }
-        return AnyShapeStyle(hover.isHovering ? Theme.cardHover : Theme.card)
+    /// Respaldo sin vidrio (macOS 14–15).
+    private var fill: Color {
+        if isSelected { return Theme.mint }
+        return hover.isHovering ? Theme.cardHover : Theme.card
+    }
+
+    private var textColor: Color {
+        guard isSelected else { return .primary }
+        return LiquidGlass.isAvailable ? .white : Theme.onAccent
     }
 
     @ViewBuilder private var label: some View {

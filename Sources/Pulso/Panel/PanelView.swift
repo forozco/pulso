@@ -20,12 +20,14 @@ struct PanelView: View {
         .padding(.top, 20)
         .padding(.bottom, 8)
         .frame(width: Theme.panelWidth)
-        .overlay(
-            // Filo fino como el de los menús del sistema.
-            RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-                .allowsHitTesting(false)
-        )
+        .overlay {
+            // Filo fino como el de los menús (el vidrio de macOS 26 ya dibuja el suyo).
+            if !LiquidGlass.isAvailable {
+                RoundedRectangle(cornerRadius: Theme.panelCornerRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+        }
         .animation(.modeChange, value: controller.isActive)
         .animation(Theme.spring, value: controller.hasAccessibility)
     }

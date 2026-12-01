@@ -12,6 +12,12 @@ OUT="build/$APP.app"
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$BIN" "$OUT/Contents/MacOS/$APP"
+# SwiftPM marca el binario como compilado con el SDK de macOS 14 (igual que el mínimo).
+# macOS usa esa marca para decidir el aspecto: con un SDK viejo la app corre en modo de
+# compatibilidad, sin Liquid Glass. La corregimos al SDK real con el que se compiló.
+SDK_VERSION="$(xcrun --show-sdk-version)"
+vtool -set-build-version macos 14.0 "$SDK_VERSION" -replace \
+  -output "$OUT/Contents/MacOS/$APP" "$OUT/Contents/MacOS/$APP"
 cp Resources/Info.plist "$OUT/Contents/Info.plist"
 cp Resources/AppIcon.icns "$OUT/Contents/Resources/AppIcon.icns"
 codesign --force --sign - --identifier com.fernando.pulso "$OUT"
