@@ -103,8 +103,8 @@ final class MenuPanel: NSPanel {
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
-            // Vidrio claro: translúcido, deja ver y refractar lo de atrás (como el Centro de control).
-            glass.style = .clear
+            // Vidrio normal, como los menús nativos: se percibe el fondo sin que se lea lo de atrás.
+            glass.style = .regular
             glass.contentView = hosting
             layers = [glass]
         }
