@@ -19,8 +19,9 @@ struct PrimaryActionButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
             .animation(.modeChange, value: controller.isActive)
+            .modifier(PrimaryButtonSurface(callToAction: !controller.isActive))
         }
-        .buttonStyle(PillButtonStyle(prominent: !controller.isActive))
+        .modifier(PrimaryButtonStyle(callToAction: !controller.isActive))
         .keyboardShortcut(.space, modifiers: [])
     }
 
@@ -30,5 +31,35 @@ struct PrimaryActionButton: View {
             Text(title)
         }
         .transition(.softSwap)
+    }
+}
+
+/// macOS 26+: vidrio interactivo; tintado de verde cuando invita a activar (como `.glassProminent`).
+/// Antes: la píldora de siempre.
+private struct PrimaryButtonSurface: ViewModifier {
+    let callToAction: Bool
+
+    func body(content: Content) -> some View {
+        if LiquidGlass.isAvailable {
+            content
+                .foregroundStyle(callToAction ? Color.white : Color.primary)
+                .contentShape(Capsule())
+                .glassControl(in: Capsule(), tint: callToAction ? Theme.green : nil, fallback: .clear)
+                .animation(.modeChange, value: callToAction)
+        } else {
+            content
+        }
+    }
+}
+
+private struct PrimaryButtonStyle: ViewModifier {
+    let callToAction: Bool
+
+    func body(content: Content) -> some View {
+        if LiquidGlass.isAvailable {
+            content.buttonStyle(.plain)
+        } else {
+            content.buttonStyle(PillButtonStyle(prominent: callToAction))
+        }
     }
 }

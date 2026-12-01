@@ -31,19 +31,7 @@ final class MenuPanel: NSPanel {
         animationBehavior = .utilityWindow
 
         let hosting = NSHostingView(rootView: content())
-        let background = Self.makeBackground(cornerRadius: cornerRadius)
-        let container = NSView()
-        for view in [background, hosting] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview(view)
-            NSLayoutConstraint.activate([
-                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                view.topAnchor.constraint(equalTo: container.topAnchor),
-                view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            ])
-        }
-        contentView = container
+        contentView = Self.makeContainer(hosting: hosting, cornerRadius: cornerRadius)
         setContentSize(hosting.fittingSize)
     }
 
@@ -95,8 +83,35 @@ final class MenuPanel: NSPanel {
         hide()
     }
 
-    /// Material de menú del sistema recortado con esquinas continuas, como los menús de la barra.
-    private static func makeBackground(cornerRadius r: CGFloat) -> NSView {
+    /// Fondo del panel con el contenido encima.
+    /// - macOS 26+: vidrio Liquid Glass del sistema (`NSGlassEffectView`), como los menús de Tahoe.
+    /// - Antes: material de menú recortado con esquinas continuas.
+    private static func makeContainer(hosting: NSView, cornerRadius: CGFloat) -> NSView {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = cornerRadius
+            glass.style = .regular
+            glass.contentView = hosting
+            return glass
+        }
+        #endif
+        let container = NSView()
+        for view in [makeMenuMaterial(cornerRadius: cornerRadius), hosting] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+        }
+        return container
+    }
+
+    /// Material de menú del sistema recortado con esquinas continuas (macOS 14–15).
+    private static func makeMenuMaterial(cornerRadius r: CGFloat) -> NSView {
         let effect = NSVisualEffectView()
         effect.material = .menu
         effect.blendingMode = .behindWindow
