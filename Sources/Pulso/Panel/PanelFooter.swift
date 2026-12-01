@@ -28,7 +28,13 @@ struct PanelFooter: View {
                 NSApp.terminate(nil)
             }
             .keyboardShortcut("q")
-            .help("Pulso \(Self.version)")
+
+            Text("Pulso \(Self.version)")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 2)
         }
         .padding(.horizontal, -8)
     }
