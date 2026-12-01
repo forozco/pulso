@@ -87,17 +87,26 @@ final class MenuPanel: NSPanel {
     /// - macOS 26+: vidrio Liquid Glass del sistema (`NSGlassEffectView`), como los menús de Tahoe.
     /// - Antes: material de menú recortado con esquinas continuas.
     private static func makeContainer(hosting: NSView, cornerRadius: CGFloat) -> NSView {
+        // Contenedor transparente: el vidrio no debe ser el contentView directo de la ventana,
+        // porque entonces AppKit le pone un fondo rectangular (las esquinas negras).
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.backgroundColor = .clear
+
+        var layers: [NSView] = []
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
             glass.cornerRadius = cornerRadius
             glass.style = .regular
             glass.contentView = hosting
-            return glass
+            layers = [glass]
         }
         #endif
-        let container = NSView()
-        for view in [makeMenuMaterial(cornerRadius: cornerRadius), hosting] {
+        if layers.isEmpty {
+            layers = [makeMenuMaterial(cornerRadius: cornerRadius), hosting]
+        }
+        for view in layers {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
             NSLayoutConstraint.activate([
