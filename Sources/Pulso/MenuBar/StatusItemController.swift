@@ -45,8 +45,9 @@ final class StatusItemController: NSObject {
 
     private func showPanel() {
         guard let button = statusItem.button, let window = button.window else { return }
-        let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
-        panel.show(below: anchor)
+        // La ventana del icono ocupa toda la altura de la barra (el botón es más bajo),
+        // así el panel queda a la misma altura que los demás menús.
+        panel.show(below: window.frame)
         button.highlight(true)
         // Clic en cualquier otra app o en el escritorio: cerrar, como un menú.
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
