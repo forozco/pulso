@@ -6,7 +6,8 @@
 
 <p align="center">
   App minimalista para la barra de menú de macOS que mantiene tu estado <b>en verde</b><br>
-  (Teams, Slack y similares) mientras no estás tocando la computadora.
+  (Teams, Slack y similares) mientras no estás tocando la computadora,<br>
+  y deja la Mac despierta para que tus agentes de IA sigan trabajando.
 </p>
 
 ---
@@ -22,9 +23,27 @@
 | **Abrir al iniciar sesión** | Interruptor en el panel (usa `SMAppService`). |
 | **Icono en la barra** | Latido **verde** cuando está activo; monocromo cuando está en pausa. |
 
-El panel imita los menús nativos de la barra de macOS: ventana con esquinas redondeadas continuas, material translúcido del sistema, módulos sin bordes y filas de menú con resaltado al pasar el ratón.
+El panel imita los menús nativos de la barra de macOS: ventana con esquinas redondeadas continuas, vidrio **Liquid Glass** en macOS 26 o posterior (con respaldo al material de menú en versiones anteriores), módulos sin bordes y filas de menú con resaltado al pasar el ratón.
 
 Atajos dentro del panel: <kbd>Espacio</kbd> pausa/reanuda · <kbd>⌘</kbd><kbd>Q</kbd> sale.
+
+## También para IA y agentes
+
+Pulso no solo sirve para el estado de Teams. Mientras está activo, la Mac **no se duerme ni apaga la pantalla por inactividad**, así que es útil para dejarla trabajando sola:
+
+- **Agentes de IA** (Claude Code, Codex, Cursor y similares) que corren tareas largas mientras no estás frente a la computadora.
+- **Agentes que usan la pantalla** (*computer use*): necesitan la sesión desbloqueada, y Pulso evita que se bloquee por inactividad.
+- **Sesiones remotas** que dependen de que la Mac siga encendida y conectada, como Remote Control, SSH o escritorio remoto.
+- **Modelos locales, compilaciones, pruebas, descargas o scripts** que tardan horas.
+
+Para eso:
+
+1. Elige **∞** para mantenerla despierta sin límite, o una duración si sabes cuánto va a tardar la tarea.
+2. Activa **Abrir al iniciar sesión** para que Pulso arranque solo después de reiniciar.
+3. Deja la Mac **conectada a la corriente**.
+4. Como la pantalla se queda encendida, **baja el brillo** al mínimo si nadie la va a ver.
+
+> **Ojo:** Pulso evita el reposo por inactividad, pero no el que provoca **cerrar la tapa** de una MacBook (salvo con pantalla externa, teclado y corriente, en modo *clamshell*). Tampoco evita que la Mac se duerma si la batería se agota.
 
 ## Requisitos
 
@@ -77,7 +96,8 @@ Sources/
 └── Pulso/                          Solo presentación.
     ├── App/            Entrada (@main), AppDelegate, raíz de composición, icono de la barra
     ├── Panel/          Una vista por sección del panel
-    └── DesignSystem/   Tema, estilos, filas de menú y apariencia nativa de la ventana (MenuWindowChrome)
+    ├── MenuBar/        Icono de la barra (NSStatusItem) y panel propio sin marco (NSPanel)
+    └── DesignSystem/   Tema, estilos, filas de menú y vidrio Liquid Glass
 Tests/PulsoCoreTests/   Pruebas unitarias del dominio y del controlador con dobles
 ```
 
