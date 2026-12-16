@@ -13,7 +13,21 @@ final class MenuPanel: NSPanel {
     /// Borde superior al que queda pegado el panel cuando su contenido cambia de alto.
     private var anchorTop: CGFloat?
 
-    init<Content: View>(cornerRadius: CGFloat, @ViewBuilder content: () -> Content) {
+    /// Arma el contenido (vidrio + SwiftUI). Se llama al mostrar el panel.
+    ///
+    /// El contenido solo existe mientras el panel está visible: oculto, una vista de SwiftUI
+    /// viva sigue corriendo sus animaciones (el halo que late, el vidrio interactivo) y gasta
+    /// CPU sin que nadie la vea. Al ocultarse se suelta y al abrirse se vuelve a crear.
+    private let makeContent: () -> (container: NSView, hosting: NSView)
+
+    /// Cuánto esperar tras ocultar antes de soltar el contenido, para no cortar el fundido de salida.
+    private static let releaseDelay: TimeInterval = 0.5
+
+    init<Content: View>(cornerRadius: CGFloat, @ViewBuilder content: @escaping () -> Content) {
+        makeContent = {
+            let hosting = NSHostingView(rootView: content())
+            return (Self.makeContainer(hosting: hosting, cornerRadius: cornerRadius), hosting)
+        }
         super.init(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -30,9 +44,19 @@ final class MenuPanel: NSPanel {
         isMovable = false
         animationBehavior = .utilityWindow
 
-        let hosting = NSHostingView(rootView: content())
-        contentView = Self.makeContainer(hosting: hosting, cornerRadius: cornerRadius)
+    }
+
+    /// Crea el contenido si no está (primera vez o tras haberlo soltado al ocultar).
+    private func loadContentIfNeeded() {
+        guard contentView?.subviews.isEmpty ?? true else { return }
+        let (container, hosting) = makeContent()
+        contentView = container
         setContentSize(hosting.fittingSize)
+    }
+
+    private func releaseContentIfHidden() {
+        guard !isVisible else { return }
+        contentView = NSView()
     }
 
     override var canBecomeKey: Bool { true }
@@ -45,6 +69,7 @@ final class MenuPanel: NSPanel {
     /// (toda su altura), en coordenadas de pantalla. Como los menús nativos, queda alineado
     /// al borde izquierdo del icono y justo bajo la barra.
     func show(below anchor: NSRect) {
+        loadContentIfNeeded()
         let size = contentView?.fittingSize ?? frame.size
         let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
         let bounds = screen?.visibleFrame ?? .zero
@@ -64,6 +89,9 @@ final class MenuPanel: NSPanel {
         guard isVisible else { return }
         orderOut(nil)
         onHide?()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.releaseDelay) { [weak self] in
+            self?.releaseContentIfHidden()
+        }
     }
 
     /// Mantiene fijo el borde superior cuando el contenido crece o se encoge (p. ej. el aviso de permisos).
