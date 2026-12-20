@@ -5,7 +5,7 @@ import Foundation
 public struct PresenceDependencies {
     public var idleTime: IdleTimeProviding
     public var activity: ActivitySimulating
-    public var displaySleep: DisplaySleepPreventing
+    public var sleep: SleepPreventing
     public var accessibility: AccessibilityPermissionProviding
     public var launchAtLogin: LaunchAtLoginManaging
     public var store: PresenceStore
@@ -14,7 +14,7 @@ public struct PresenceDependencies {
     public init(
         idleTime: IdleTimeProviding,
         activity: ActivitySimulating,
-        displaySleep: DisplaySleepPreventing,
+        sleep: SleepPreventing,
         accessibility: AccessibilityPermissionProviding,
         launchAtLogin: LaunchAtLoginManaging,
         store: PresenceStore,
@@ -22,7 +22,7 @@ public struct PresenceDependencies {
     ) {
         self.idleTime = idleTime
         self.activity = activity
-        self.displaySleep = displaySleep
+        self.sleep = sleep
         self.accessibility = accessibility
         self.launchAtLogin = launchAtLogin
         self.store = store
@@ -34,7 +34,7 @@ public struct PresenceDependencies {
         PresenceDependencies(
             idleTime: SystemIdleTimeProvider(),
             activity: CursorNudger(),
-            displaySleep: DisplaySleepAssertion(),
+            sleep: PowerAssertion(),
             accessibility: SystemAccessibilityPermission(),
             launchAtLogin: LaunchAtLoginService(),
             store: UserDefaultsPresenceStore()

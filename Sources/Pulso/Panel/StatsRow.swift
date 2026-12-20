@@ -12,7 +12,7 @@ struct StatsRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
-            StatTile(title: "En verde", value: DurationText.short(controller.stats.activeSeconds)) {
+            StatTile(title: controller.mode == .presence ? "En verde" : "Activo hoy", value: DurationText.short(controller.stats.activeSeconds)) {
                 Circle()
                     .fill(controller.isActive ? Theme.mint : Color.gray)
                     .frame(width: 7, height: 7)

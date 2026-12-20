@@ -9,9 +9,10 @@ struct PanelView: View {
         VStack(spacing: 14) {
             HeroView()
             PrimaryActionButton()
-            if !controller.hasAccessibility {
+            if controller.needsAccessibilityPrompt {
                 PermissionBanner()
             }
+            ModePicker()
             DurationPicker()
             StatsRow()
             PanelFooter()
@@ -29,6 +30,6 @@ struct PanelView: View {
             }
         }
         .animation(.modeChange, value: controller.isActive)
-        .animation(Theme.spring, value: controller.hasAccessibility)
+        .animation(Theme.spring, value: controller.needsAccessibilityPrompt)
     }
 }

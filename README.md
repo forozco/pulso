@@ -16,8 +16,9 @@
 
 | | |
 |---|---|
+| **Tres modos** | **Presencia** (el de siempre: cursor 1 px y pantalla encendida, te mantiene en verde), **Mac despierta** (`PreventUserIdleSystemSleep`: la Mac no se duerme pero los monitores sí se apagan; ideal para dejar agentes de IA, SSH o escritorio remoto trabajando de noche) y **Pantalla encendida** (`PreventUserIdleDisplaySleep` sin mover el cursor, para agentes que usan la interfaz gráfica). El modo se recuerda entre aperturas. |
 | **Mantenerte activo** | Si llevas 60 s sin tocar teclado ni ratón, mueve el cursor **1 px** y lo devuelve. No se nota, pero reinicia el contador de inactividad del sistema. Teams marca "Ausente" a los 5 min, así que nunca llega. |
-| **Pantalla encendida** | Mientras está activo, evita que la pantalla se apague o bloquee por inactividad. |
+| **Pantalla y sueño** | Presencia y Pantalla encendida evitan que la pantalla se apague o bloquee por inactividad; Mac despierta solo evita que la Mac se duerma. |
 | **Duración** | ∞, 1 h, 2 h, 4 h o hasta el fin de tu jornada (18:00 por defecto; **clic derecho** en ese botón para elegir otra hora). Al terminar se pausa solo. |
 | **Estadísticas del día** | Toques dados y tiempo en verde. Se reinician cada día. |
 | **Abrir al iniciar sesión** | Interruptor en el panel (usa `SMAppService`). |
@@ -62,7 +63,7 @@ bash build.sh --install   # compila, copia a /Applications y abre la app
 
 ### Permiso de Accesibilidad
 
-La primera vez, macOS pide permiso de **Accesibilidad** (Ajustes del Sistema › Privacidad y seguridad › Accesibilidad › activar Pulso). Sin él la app no puede mover el cursor y el panel muestra un aviso con un botón para abrir Ajustes.
+La primera vez, macOS pide permiso de **Accesibilidad** (Ajustes del Sistema › Privacidad y seguridad › Accesibilidad › activar Pulso). Solo lo necesita el modo Presencia: sin él la app no puede mover el cursor y el panel muestra un aviso con un botón para abrir Ajustes.
 
 La app se firma localmente (firma ad-hoc), así que cada compilación es, para macOS, una app nueva. Por eso `build.sh --install` borra el permiso anterior (`tccutil reset`) y la app lo vuelve a pedir. Si aun así aparece duplicada en la lista, quítala con el botón "–" y vuelve a activarla.
 
@@ -79,13 +80,14 @@ Sources/
 ├── PulsoCore/                      Sin SwiftUI. Se puede probar de forma aislada.
 │   ├── Domain/
 │   │   ├── KeepDuration.swift          Duraciones y cálculo de la hora de fin
+│   │   ├── KeepMode.swift              Modos (presencia, Mac despierta, pantalla encendida)
 │   │   ├── DailyStats.swift            Estadísticas del día y su reinicio diario
 │   │   ├── PresenceConfiguration.swift Umbrales (60 s de inactividad, etc.)
 │   │   └── SystemPorts.swift           Protocolos hacia el sistema operativo
 │   ├── Services/                   Implementaciones reales de esos protocolos
 │   │   ├── SystemIdleTimeProvider.swift    Tiempo sin actividad (CGEventSource)
 │   │   ├── CursorNudger.swift              Movimiento de 1 px (CGEvent)
-│   │   ├── DisplaySleepAssertion.swift     Pantalla encendida (IOPMAssertion)
+│   │   ├── PowerAssertion.swift            Mac o pantalla despierta (IOPMAssertion)
 │   │   ├── SystemAccessibilityPermission.swift
 │   │   ├── LaunchAtLoginService.swift      SMAppService
 │   │   └── UserDefaultsPresenceStore.swift Persistencia
@@ -107,7 +109,7 @@ Principios:
 - **Lógica sin interfaz.** El dominio y el controlador no importan SwiftUI; las vistas solo leen estado y llaman acciones.
 - **Reloj inyectable.** El controlador recibe `clock`, y su bucle (`tick`) se puede ejecutar a mano en las pruebas sin temporizadores ni esperas.
 - **Concurrencia.** El controlador es `@MainActor`: todo el estado de la interfaz se modifica en el hilo principal.
-- **Ciclo de vida explícito.** `launch()` al abrir y `shutdown()` al cerrar (libera la aserción de pantalla y guarda estadísticas).
+- **Ciclo de vida explícito.** `launch()` al abrir y `shutdown()` al cerrar (libera la aserción de energía y guarda estadísticas).
 
 ### Cómo funciona el bucle
 
@@ -115,7 +117,7 @@ Cada segundo `PresenceController.tick()`:
 
 1. Reinicia las estadísticas si cambió el día.
 2. Si la sesión tiene hora de fin y ya pasó, se pausa.
-3. Si hay permiso, el usuario lleva ≥ 60 s inactivo y pasaron ≥ 50 s desde el último toque, mueve el cursor 1 px.
+3. En modo Presencia, si hay permiso, el usuario lleva ≥ 60 s inactivo y pasaron ≥ 50 s desde el último toque, mueve el cursor 1 px.
 4. Suma el tiempo activo (con tope por tick, para no contar el tiempo con la Mac dormida).
 
 ## Desarrollo

@@ -20,12 +20,13 @@ struct HeroView: View {
                         .foregroundStyle(.secondary)
                         // Solo para la cuenta regresiva ("quedan 1 h 29 min"), dentro del mismo modo.
                         .contentTransition(.numericText(countsDown: true))
-                        .id(controller.isActive)
+                        .id("\(controller.isActive)-\(controller.mode.rawValue)")
                         .transition(.softSwap)
                 }
             }
         }
         .animation(.modeChange, value: controller.isActive)
+        .animation(.modeChange, value: controller.mode)
     }
 
     private var emblem: some View {
@@ -52,8 +53,9 @@ struct HeroView: View {
 
             ZStack {
                 if controller.isActive {
-                    symbol("waveform.path.ecg")
+                    symbol(controller.mode.symbol)
                         .symbolEffect(.bounce, value: controller.stats.nudges)
+                        .id(controller.mode)
                         .transition(.softSwap)
                 } else {
                     symbol("moon.zzz.fill")
@@ -75,8 +77,12 @@ struct HeroView: View {
     }
 
     private var statusLine: String {
-        guard controller.isActive else { return "En pausa · Teams te pone Ausente a los 5 min" }
-        guard let left = controller.remaining else { return "Te mantengo en verde" }
-        return "En verde · quedan \(DurationText.short(left, showSeconds: left < 60))"
+        guard controller.isActive else {
+            return controller.mode == .presence
+                ? "En pausa · Teams te pone Ausente a los 5 min"
+                : "En pausa · la Mac se dormirá sola"
+        }
+        guard let left = controller.remaining else { return controller.mode.activeStatus }
+        return "\(controller.mode.countdownPrefix) · quedan \(DurationText.short(left, showSeconds: left < 60))"
     }
 }

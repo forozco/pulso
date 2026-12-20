@@ -2,12 +2,14 @@ import Combine
 import Foundation
 import os
 
-/// Corazón de la app: mantiene la presencia activa mientras está encendido.
+/// Corazón de la app: mantiene la Mac despierta (y, en modo presencia, tu estado en verde)
+/// mientras está encendido.
 ///
 /// Cada `tick` (1 s por defecto):
 /// 1. Reinicia las estadísticas si cambió el día.
 /// 2. Si la sesión tiene fin y ya pasó, se pausa.
-/// 3. Si el usuario lleva `idleThreshold` segundos sin actividad, simula un movimiento mínimo.
+/// 3. En modo presencia, si el usuario lleva `idleThreshold` segundos sin actividad,
+///    simula un movimiento mínimo.
 ///
 /// No conoce SwiftUI ni APIs del sistema: todo entra por `PresenceDependencies`.
 @MainActor
@@ -16,6 +18,7 @@ public final class PresenceController: ObservableObject {
 
     @Published public private(set) var isActive = false
     @Published public private(set) var duration: KeepDuration = .forever
+    @Published public private(set) var mode: KeepMode
     @Published public private(set) var endsAt: Date?
     @Published public private(set) var stats: DailyStats
     @Published public private(set) var hasAccessibility: Bool
@@ -49,6 +52,7 @@ public final class PresenceController: ObservableObject {
         self.lastTick = current
         self.stats = (dependencies.store.loadStats() ?? .empty(for: current)).current(at: current)
         self.endHour = dependencies.store.endHour ?? configuration.defaultEndHour
+        self.mode = dependencies.store.mode ?? .presence
         self.hasAccessibility = dependencies.accessibility.isGranted
         self.launchAtLogin = dependencies.launchAtLogin.isEnabled
     }
@@ -61,10 +65,10 @@ public final class PresenceController: ObservableObject {
         start(.forever)
     }
 
-    /// Libera la aserción de pantalla y guarda estadísticas. Llamar al cerrar la app.
+    /// Libera la aserción de energía y guarda estadísticas. Llamar al cerrar la app.
     public func shutdown() {
         stopTicking()
-        dependencies.displaySleep.setPreventing(false)
+        dependencies.sleep.setPrevention(nil)
         persistStats()
     }
 
@@ -102,10 +106,24 @@ public final class PresenceController: ObservableObject {
         lastTick = current
         if !isActive {
             isActive = true
-            dependencies.displaySleep.setPreventing(true)
+            dependencies.sleep.setPrevention(mode.sleepPrevention)
         }
-        if !dependencies.accessibility.isGranted {
-            hasAccessibility = dependencies.accessibility.requestIfNeeded()
+        requestAccessibilityIfNeeded()
+    }
+
+    /// Cambia de modo. Si estaba en pausa, arranca con la última duración elegida;
+    /// si ya estaba activo, solo cambia la aserción de energía sin tocar el temporizador.
+    public func select(_ mode: KeepMode) {
+        if mode != self.mode {
+            self.mode = mode
+            dependencies.store.mode = mode
+            lastNudge = .distantPast
+        }
+        if isActive {
+            dependencies.sleep.setPrevention(mode.sleepPrevention)
+            requestAccessibilityIfNeeded()
+        } else {
+            toggle()
         }
     }
 
@@ -113,7 +131,7 @@ public final class PresenceController: ObservableObject {
         guard isActive else { return }
         isActive = false
         endsAt = nil
-        dependencies.displaySleep.setPreventing(false)
+        dependencies.sleep.setPrevention(nil)
         persistStats()
     }
 
@@ -135,6 +153,11 @@ public final class PresenceController: ObservableObject {
     }
 
     // MARK: Consultas
+
+    /// Si hay que mostrar el aviso de Accesibilidad: solo cuando el modo actual lo necesita.
+    public var needsAccessibilityPrompt: Bool {
+        mode.needsAccessibility && !hasAccessibility
+    }
 
     public func isAvailable(_ duration: KeepDuration) -> Bool {
         duration.isAvailable(at: now, endHour: endHour)
@@ -173,8 +196,14 @@ public final class PresenceController: ObservableObject {
         now = current
     }
 
+    private func requestAccessibilityIfNeeded() {
+        guard mode.needsAccessibility, !dependencies.accessibility.isGranted else { return }
+        hasAccessibility = dependencies.accessibility.requestIfNeeded()
+    }
+
     private func shouldNudge(at date: Date) -> Bool {
-        hasAccessibility
+        mode.simulatesActivity
+            && hasAccessibility
             && dependencies.idleTime.secondsSinceLastInput() >= configuration.idleThreshold
             && date.timeIntervalSince(lastNudge) >= configuration.minimumNudgeInterval
     }

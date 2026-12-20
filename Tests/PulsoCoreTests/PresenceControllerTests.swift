@@ -6,7 +6,7 @@ final class PresenceControllerTests: XCTestCase {
     private var clock: TestClock!
     private var idle: FakeIdleTime!
     private var activity: FakeActivity!
-    private var display: FakeDisplaySleep!
+    private var sleep: FakeSleep!
     private var accessibility: FakeAccessibility!
     private var store: InMemoryStore!
     private var sut: PresenceController!
@@ -15,7 +15,7 @@ final class PresenceControllerTests: XCTestCase {
         clock = TestClock(.at(2026, 11, 24, 10))
         idle = FakeIdleTime()
         activity = FakeActivity()
-        display = FakeDisplaySleep()
+        sleep = FakeSleep()
         accessibility = FakeAccessibility()
         store = InMemoryStore()
         sut = makeController()
@@ -26,7 +26,7 @@ final class PresenceControllerTests: XCTestCase {
         return PresenceController(
             configuration: PresenceConfiguration(idleThreshold: 60, minimumNudgeInterval: 50),
             dependencies: PresenceDependencies(
-                idleTime: idle, activity: activity, displaySleep: display,
+                idleTime: idle, activity: activity, sleep: sleep,
                 accessibility: accessibility, launchAtLogin: FakeLaunchAtLogin(),
                 store: store, clock: { clock.now }
             )
@@ -35,16 +35,16 @@ final class PresenceControllerTests: XCTestCase {
 
     func testStartsPausedUntilLaunched() {
         XCTAssertFalse(sut.isActive)
-        XCTAssertFalse(display.isPreventing)
+        XCTAssertNil(sleep.prevention)
     }
 
     func testStartPreventsDisplaySleep() {
         sut.start(.forever)
         XCTAssertTrue(sut.isActive)
-        XCTAssertTrue(display.isPreventing)
+        XCTAssertEqual(sleep.prevention, .display)
         sut.pause()
         XCTAssertFalse(sut.isActive)
-        XCTAssertFalse(display.isPreventing)
+        XCTAssertNil(sleep.prevention)
     }
 
     func testNudgesOnlyWhenIdleLongEnough() {
@@ -128,5 +128,56 @@ final class PresenceControllerTests: XCTestCase {
         sut.toggle()
         XCTAssertEqual(sut.duration, .forever)
         XCTAssertTrue(sut.isActive)
+    }
+
+    // MARK: Modos
+
+    func testDefaultsToPresenceMode() {
+        XCTAssertEqual(sut.mode, .presence)
+    }
+
+    func testKeepAwakeUsesSystemAssertionAndNeverNudges() {
+        sut.select(.keepAwake)
+        XCTAssertTrue(sut.isActive)
+        XCTAssertEqual(sleep.prevention, .system)
+        idle.seconds = 600
+        clock.advance(1); sut.tick()
+        XCTAssertEqual(activity.count, 0)
+    }
+
+    func testKeepDisplayAwakeUsesDisplayAssertionAndNeverNudges() {
+        sut.select(.keepDisplayAwake)
+        XCTAssertEqual(sleep.prevention, .display)
+        idle.seconds = 600
+        clock.advance(1); sut.tick()
+        XCTAssertEqual(activity.count, 0)
+    }
+
+    func testSwitchingModeWhileActiveKeepsTimerAndSwapsAssertion() {
+        sut.start(.oneHour)
+        clock.advance(600); sut.tick()
+        sut.select(.keepAwake)
+        XCTAssertTrue(sut.isActive)
+        XCTAssertEqual(sut.duration, .oneHour)
+        XCTAssertEqual(sut.remaining, 3000)
+        XCTAssertEqual(sleep.prevention, .system)
+        sut.pause()
+        XCTAssertNil(sleep.prevention)
+    }
+
+    func testModesWithoutCursorDoNotAskForAccessibility() {
+        accessibility.isGranted = false
+        sut.select(.keepAwake)
+        XCTAssertEqual(accessibility.requests, 0)
+        XCTAssertFalse(sut.needsAccessibilityPrompt)
+        sut.select(.presence)
+        XCTAssertEqual(accessibility.requests, 1)
+        XCTAssertTrue(sut.needsAccessibilityPrompt)
+    }
+
+    func testModeIsPersisted() {
+        sut.select(.keepDisplayAwake)
+        XCTAssertEqual(store.mode, .keepDisplayAwake)
+        XCTAssertEqual(makeController().mode, .keepDisplayAwake)
     }
 }
