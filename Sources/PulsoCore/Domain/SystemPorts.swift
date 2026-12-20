@@ -13,10 +13,12 @@ public protocol ActivitySimulating {
     func simulateActivity()
 }
 
-/// Impide que la pantalla se apague por inactividad.
-public protocol DisplaySleepPreventing: AnyObject {
-    var isPreventing: Bool { get }
-    func setPreventing(_ preventing: Bool)
+/// Impide que la pantalla o la Mac se duerman por inactividad.
+public protocol SleepPreventing: AnyObject {
+    /// La aserción activa, o `nil` si no se está impidiendo nada.
+    var prevention: SleepPrevention? { get }
+    /// Cambia la aserción activa (`nil` la libera).
+    func setPrevention(_ prevention: SleepPrevention?)
 }
 
 /// Permiso de Accesibilidad, necesario para enviar eventos de ratón.
@@ -38,4 +40,5 @@ public protocol PresenceStore: AnyObject {
     func loadStats() -> DailyStats?
     func saveStats(_ stats: DailyStats)
     var endHour: Int? { get set }
+    var mode: KeepMode? { get set }
 }

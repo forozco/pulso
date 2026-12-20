@@ -4,6 +4,7 @@ public final class UserDefaultsPresenceStore: PresenceStore {
     private enum Key {
         static let stats = "pulso.stats.v1"
         static let endHour = "pulso.settings.endHour"
+        static let mode = "pulso.settings.mode"
     }
 
     private let defaults: UserDefaults
@@ -27,5 +28,10 @@ public final class UserDefaultsPresenceStore: PresenceStore {
     public var endHour: Int? {
         get { defaults.object(forKey: Key.endHour) as? Int }
         set { defaults.set(newValue, forKey: Key.endHour) }
+    }
+
+    public var mode: KeepMode? {
+        get { defaults.string(forKey: Key.mode).flatMap(KeepMode.init(rawValue:)) }
+        set { defaults.set(newValue?.rawValue, forKey: Key.mode) }
     }
 }

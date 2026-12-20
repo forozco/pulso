@@ -1,7 +1,7 @@
 import PulsoCore
 import SwiftUI
 
-/// Botón principal: Pausar / Mantenerme en verde. Atajo: barra espaciadora.
+/// Botón principal: Pausar / Mantenerme en verde (o el texto del modo elegido). Atajo: barra espaciadora.
 struct PrimaryActionButton: View {
     @EnvironmentObject private var controller: PresenceController
 
@@ -12,13 +12,15 @@ struct PrimaryActionButton: View {
                 if controller.isActive {
                     label("Pausar", systemImage: "pause.fill")
                 } else {
-                    label("Mantenerme en verde", systemImage: "play.fill")
+                    label(controller.mode.startTitle, systemImage: "play.fill")
+                        .id(controller.mode)
                 }
             }
             .font(.system(size: 13, weight: .semibold))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
             .animation(.modeChange, value: controller.isActive)
+            .animation(.modeChange, value: controller.mode)
             .modifier(PrimaryButtonSurface(callToAction: !controller.isActive))
         }
         .modifier(PrimaryButtonStyle(callToAction: !controller.isActive))

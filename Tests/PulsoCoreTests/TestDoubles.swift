@@ -11,9 +11,9 @@ final class FakeActivity: ActivitySimulating {
     func simulateActivity() { count += 1 }
 }
 
-final class FakeDisplaySleep: DisplaySleepPreventing {
-    private(set) var isPreventing = false
-    func setPreventing(_ preventing: Bool) { isPreventing = preventing }
+final class FakeSleep: SleepPreventing {
+    private(set) var prevention: SleepPrevention?
+    func setPrevention(_ prevention: SleepPrevention?) { self.prevention = prevention }
 }
 
 final class FakeAccessibility: AccessibilityPermissionProviding {
@@ -31,6 +31,7 @@ final class FakeLaunchAtLogin: LaunchAtLoginManaging {
 final class InMemoryStore: PresenceStore {
     var stats: DailyStats?
     var endHour: Int?
+    var mode: KeepMode?
     func loadStats() -> DailyStats? { stats }
     func saveStats(_ stats: DailyStats) { self.stats = stats }
 }
